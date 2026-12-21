@@ -22,8 +22,12 @@ void set_max_sleep_ms(int ms);
 // Turns on debug output of "(tid, partial_sum)" to stderr after each update.
 void set_debug(bool enabled);
 
-// Set from the SIGTERM handler; read by all threads.
+// Set from the SIGTERM handler; read by all threads. Accessed only through
+// the lock-free (hence async-signal-safe) atomic helpers below.
 extern volatile std::sig_atomic_t g_stop_requested;
+
+inline void request_stop() { __atomic_store_n(&g_stop_requested, 1, __ATOMIC_SEQ_CST); }
+inline bool stop_requested() { return __atomic_load_n(&g_stop_requested, __ATOMIC_SEQ_CST) != 0; }
 
 // Producer reads space separated numbers from `input` (a raw fd) until '\n',
 // EOF or SIGTERM and publishes them one by one.
