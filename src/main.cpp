@@ -8,7 +8,7 @@
 
 namespace {
 
-void on_sigterm(int) { g_stop_requested = 1; }
+void on_sigterm(int) { request_stop(); }
 
 // Reads one decimal integer from fd 0 byte by byte, so nothing after the
 // first line's numbers is consumed. Returns false on EOF/garbage.
