@@ -47,10 +47,10 @@ int random_upto(unsigned* seed, int max) {
 // counted twice and none is lost. Returns false if the run was stopped.
 bool publish(SharedValue* s, long long v) {
   pthread_mutex_lock(&s->mutex);
-  while (s->has_value && !g_stop_requested) {
+  while (s->has_value && !stop_requested()) {
     pthread_cond_wait(&s->value_consumed, &s->mutex);
   }
-  if (g_stop_requested) {
+  if (stop_requested()) {
     pthread_mutex_unlock(&s->mutex);
     return false;
   }
@@ -64,7 +64,7 @@ bool publish(SharedValue* s, long long v) {
 void finish(SharedValue* s) {
   pthread_mutex_lock(&s->mutex);
   // Let consumers drain the last value unless we are stopping.
-  while (s->has_value && !g_stop_requested) {
+  while (s->has_value && !stop_requested()) {
     pthread_cond_wait(&s->value_consumed, &s->mutex);
   }
   s->finished = true;
@@ -99,7 +99,7 @@ void* producer_routine(void* arg) {
   bool in_number = false;
   bool done = false;
 
-  while (!done && !g_stop_requested) {
+  while (!done && !stop_requested()) {
     ssize_t n = read(a->input_fd, buf, sizeof(buf));
     if (n < 0) {
       if (errno == EINTR) continue;  // signal: loop condition decides
@@ -124,7 +124,7 @@ void* producer_routine(void* arg) {
       }
     }
   }
-  if (in_number && !g_stop_requested) publish(s, negative ? -current : current);
+  if (in_number && !stop_requested()) publish(s, negative ? -current : current);
 
   // Do not consume past '\n': remaining bytes stay in the kernel/file.
   finish(s);
@@ -179,7 +179,7 @@ void* consumer_interruptor_routine(void* arg) {
     pthread_cancel((*a->consumers)[idx]);
 
     // Helper duty: forward a pending stop to the producer's waits.
-    if (g_stop_requested) {
+    if (stop_requested()) {
       pthread_mutex_lock(&s->mutex);
       pthread_cond_broadcast(&s->value_consumed);
       pthread_mutex_unlock(&s->mutex);
